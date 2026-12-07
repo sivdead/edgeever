@@ -96,7 +96,6 @@ import {
   createLoginItemController,
   shouldStartHidden,
 } from "./login-item.mjs";
-import { createMenuBarPreferenceController } from "./menu-bar-preference.mjs";
 import {
   RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS,
   createRendererHibernateController,
@@ -116,7 +115,6 @@ import {
 const { autoUpdater } = electronUpdater;
 const headingShortcutGuard = createHeadingShortcutGuard();
 const noteWindowHeadingShortcutGuards = new WeakMap();
-let menuBarPreferences = null;
 
 const linuxUpdateTestMode = process.platform === "linux"
   && process.env.GITHUB_ACTIONS === "true"
@@ -1030,7 +1028,6 @@ const buildApplicationMenu = () => {
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  menuBarPreferences?.applyAll();
 };
 
 const buildTrayContextMenu = () => {
@@ -1401,7 +1398,6 @@ const createWindow = async ({ show = true } = {}) => {
     minWidth: 960,
     minHeight: 640,
     show,
-    ...(menuBarPreferences?.browserWindowOptions() ?? {}),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.cjs"),
       contextIsolation: true,
@@ -1409,7 +1405,6 @@ const createWindow = async ({ show = true } = {}) => {
       sandbox: true,
     },
   });
-  menuBarPreferences?.apply(mainWindow);
   rendererReady = false;
   armRendererStartupGuard();
   if (show && state.isMaximized) mainWindow.maximize();
@@ -1533,7 +1528,6 @@ const createNoteWindow = (memoId) => {
     minWidth: 480,
     minHeight: 400,
     show: false,
-    ...(menuBarPreferences?.browserWindowOptions() ?? {}),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.cjs"),
       contextIsolation: true,
@@ -1541,7 +1535,6 @@ const createNoteWindow = (memoId) => {
       sandbox: true,
     },
   });
-  menuBarPreferences?.apply(window);
   window.once("ready-to-show", () => showWindow(window));
   attachEditContextMenu(window.webContents);
   const windowHeadingShortcutGuard = createHeadingShortcutGuard();
@@ -1676,22 +1669,6 @@ const startApplication = async () => {
   void writeDiagnostic("sidecar.ready", { scope: sidecarScopeKey });
   createTray();
   await loadGlobalShortcut();
-  menuBarPreferences = createMenuBarPreferenceController({
-    platform: process.platform,
-    preferencePath: join(app.getPath("userData"), "menu-bar.json"),
-    readFile,
-    writeFile,
-    rename,
-    unlink,
-    getWindows: () => [mainWindow, ...noteWindows.windows()].filter(Boolean),
-  });
-  try {
-    await menuBarPreferences.load();
-  } catch (error) {
-    void writeDiagnostic("menu-bar.load-failed", {
-      message: String(error?.message || error).slice(0, 500),
-    });
-  }
   const loginItems = createLoginItemController({
     platform: process.platform,
     packaged: app.isPackaged,
@@ -1777,14 +1754,6 @@ const startApplication = async () => {
   ipcMain.handle("desktop:set-login-item", (event, patch) => {
     if (event.sender !== mainWindow?.webContents) return null;
     return loginItems.update(patch);
-  });
-  ipcMain.handle("desktop:menu-bar", (event) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return menuBarPreferences?.current() ?? null;
-  });
-  ipcMain.handle("desktop:set-menu-bar", (event, patch) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return menuBarPreferences?.update(patch) ?? null;
   });
   ipcMain.handle("desktop:set-global-shortcut", (event, binding) => {
     if (event.sender !== mainWindow?.webContents) return null;

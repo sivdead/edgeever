@@ -18,7 +18,6 @@ import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME, SHARE_DIALOG_WIDTH_CLASS_NAME }
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NotebookSiteSettings } from "../NotebookSiteSettings";
-import type { AuthSession } from "@edgeever/shared";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
@@ -43,7 +42,6 @@ export const ShareNotebookDialog = ({
   const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const copyResetTimerRef = useRef<number | null>(null);
@@ -58,7 +56,7 @@ export const ShareNotebookDialog = ({
   const query = useQuery({
     queryKey,
     queryFn: () => api.getNotebookShare(notebookId),
-    enabled: open && activeTab === "public" && !demoMode,
+    enabled: open && activeTab === "public",
     retry: false,
     gcTime: 0,
     refetchOnMount: "always",
@@ -173,10 +171,6 @@ export const ShareNotebookDialog = ({
 
         {activeTab === "internal" ? (
           <InternalShareSection kind="notebook" targetId={notebookId} enabled={open && activeTab === "internal"} />
-        ) : demoMode ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
-            {t("sharing.demoDisabled")}
-          </p>
         ) : (
         <>
         {query.isPending ? (

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AuthSession, TableField, TableFormFieldSetting, TableFormSettings, TableFormUpdateInput } from "@edgeever/shared";
+import type { TableField, TableFormFieldSetting, TableFormSettings, TableFormUpdateInput } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -81,12 +81,11 @@ export const TableFormDialog = ({
 }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const queryKey = ["table-form", memoId] as const;
   const formQuery = useQuery({
     queryKey,
     queryFn: () => api.getTableForm(memoId),
-    enabled: open && !demoMode,
+    enabled: open,
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -189,7 +188,7 @@ export const TableFormDialog = ({
   };
 
   useEffect(() => {
-    if (!open || demoMode) {
+    if (!open) {
       flushTextSave();
       return;
     }
@@ -218,7 +217,7 @@ export const TableFormDialog = ({
     setConfirmed(false);
     setCopied(false);
     if (!nextSaved && !formQuery.isError) persistRef.current(next);
-  }, [open, demoMode, formQuery.isFetched, formQuery.isFetching, formQuery.isError, formQuery.data, formQuery.error, memoId]);
+  }, [open, formQuery.isFetched, formQuery.isFetching, formQuery.isError, formQuery.data, formQuery.error, memoId]);
 
   useEffect(() => () => {
     if (textTimer.current === null) return;
@@ -303,11 +302,7 @@ export const TableFormDialog = ({
           <DialogTitle>{t("structuredTable.form.title")}</DialogTitle>
           <DialogDescription>{t("structuredTable.form.description")}</DialogDescription>
         </DialogHeader>
-        {demoMode ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
-            {t("structuredTable.form.demoDisabled")}
-          </p>
-        ) : !draft ? (
+        {!draft ? (
           <div className="flex min-h-20 items-center justify-center text-slate-500" role="status">
             <LoaderCircle className="h-5 w-5 animate-spin" />
           </div>
